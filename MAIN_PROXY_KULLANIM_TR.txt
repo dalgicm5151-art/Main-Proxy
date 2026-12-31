@@ -1,0 +1,139 @@
+MAIN PROXY — TÜRKÇE KULLANIM KILAVUZU
+
+1. Main Proxy nedir?
+
+Main Proxy, birden fazla Minecraft proxy sunucusunu tek bir TCP giriş
+noktası arkasında birleştirmek için geliştirilen hafif bir TCP aktarıcı
+(Layer 4 load balancer) prototipidir.
+
+Oyuncudan gelen TCP bağlantısını kabul eder, yapılandırılmış ve
+erişilebilir backend proxy’lerden birini seçer ve iki yönlü veri
+aktarımı yapar.
+
+Main Proxy Minecraft protokolünü çözümlemez. UUID, oyuncu profili, giriş
+paketleri veya oyun durumunu okumaz/değiştirmez.
+
+2. Gereksinimler
+
+-   Java 21 veya üzeri.
+-   Main Proxy’nin erişebildiği backend proxy adresleri ve portları.
+-   Güvenlik duvarında Main Proxy’den backend portlarına izin verilmesi.
+
+3. Yapılandırma dosyası
+
+JAR dosyasının çalıştırılacağı klasörde proxy.properties adlı dosya
+oluştur:
+
+main.host=0.0.0.0 main.port=25565
+
+proxy-count=3 balancing=least-connections
+
+connect-timeout-ms=1500 health-check-interval-ms=3000
+
+proxy.1.name=Velocity-A proxy.1.host=127.0.0.1 proxy.1.port=25566
+
+proxy.2.name=Velocity-B proxy.2.host=127.0.0.1 proxy.2.port=25567
+
+proxy.3.name=Velocity-C proxy.3.host=127.0.0.1 proxy.3.port=25568
+
+4. Ayarların açıklaması
+
+main.host: Main Proxy’nin bağlantı kabul edeceği ağ arayüzü. 0.0.0.0 tüm
+arayüzlerde dinlemek anlamına gelir.
+
+main.port: Oyuncuların bağlanacağı TCP portu.
+
+proxy-count: Tanımlanan backend proxy sayısı.
+
+balancing: Backend seçme yöntemi. Mevcut prototipte least-connections
+kullanılır.
+
+connect-timeout-ms: Backend’e TCP bağlantısı kurmak için kullanılan
+zaman aşımı (milisaniye).
+
+health-check-interval-ms: Backend TCP erişilebilirlik kontrollerinin
+aralığı (milisaniye).
+
+proxy.N.name: Backend proxy’nin görünen adı.
+
+proxy.N.host / proxy.N.port: Backend proxy’nin adresi ve portu. N değeri
+1’den başlar ve proxy-count değerine kadar devam eder.
+
+5. Çalıştırma
+
+Önce proxy.properties dosyasını JAR ile aynı klasöre koy. Ardından:
+
+java -jar main-proxy.jar
+
+JAR dosyanın adı farklıysa komutta kendi dosya adını kullan.
+
+Oyuncular main.host ve main.port ile belirlenen adrese bağlanır.
+
+6. Yük dengeleme nasıl çalışır?
+
+least-connections, sağlıklı backend’ler arasından Main Proxy üzerinden
+geçen aktif TCP bağlantısı en az olanı seçer. Sayılar eşitse seçim
+sırayla dağıtılır.
+
+Önemli: Bu sayı, Velocity/BungeeCord/Waterfall üzerinden sorgulanmış
+gerçek oyuncu sayısı değildir. Main Proxy’nin takip ettiği aktif TCP
+aktarımlarının sayısıdır. Her TCP bağlantısının her durumda giriş yapmış
+bir oyuncuya bire bir karşılık geldiği varsayılamaz.
+
+7. Sağlık kontrolü
+
+Main Proxy belirli aralıklarla backend portuna TCP bağlantısı kurmayı
+dener. Bağlantı kurulamayan backend seçim dışında tutulur; sonraki
+kontrollerde erişilebilir hâle gelirse yeniden kullanılabilir.
+
+TCP kontrolünün başarılı olması yalnızca portun bağlantı kabul ettiğini
+gösterir. Minecraft girişinin, eklentilerin veya oyuncu yönlendirmesinin
+başarılı olduğunu garanti etmez.
+
+8. Velocity, BungeeCord ve Waterfall
+
+Main Proxy genel amaçlı TCP aktarımı yaptığı için bu yazılımların
+dinleme portları backend olarak tanımlanabilir. Ancak bu, Main Proxy’nin
+söz konusu yazılımların ayarlarını otomatik düzenlediği veya tüm oyuncu
+yönlendirme/ kimlik doğrulama modlarının test edildiği anlamına gelmez.
+
+Her downstream proxy’nin forwarding/kimlik doğrulama ayarlarını kendi
+resmî belgelerine göre ayrıca yapılandır ve uçtan uca bağlantıyı test
+et.
+
+9. Güvenlik önerileri
+
+-   Main Proxy ve backend’ler aynı makinedeyse backend dinleme adresini
+    mümkün olduğunda 127.0.0.1 yap.
+-   Farklı makinelerdeyse backend portlarına yalnızca Main Proxy
+    makinesinden erişilebilmesini güvenlik duvarıyla sınırla.
+-   Backend proxy portlarını doğrudan herkese açık bırakma.
+-   Forwarding modu ve varsa gizli anahtar/secret ayarlarını downstream
+    proxy’nin kendi belgelerine göre yapılandır.
+-   Üretim kullanımından önce tam oyuncu girişini test et.
+
+10. Bilinen sınırlamalar
+
+-   Bu sürüm erken aşama prototipidir; üretim sertifikalı değildir.
+-   Minecraft paketlerini çözümlemez.
+-   Downstream proxy’lerden gerçek oyuncu sayısını sorgulamaz.
+-   Velocity, BungeeCord veya Waterfall yapılandırma dosyalarını
+    otomatik değiştirmez.
+-   TCP sağlık kontrolü, başarılı Minecraft girişi garantisi vermez.
+-   Yük, uzun süreli kararlılık ve güvenlik testleri gereklidir.
+
+11. Kaynaktan derleme
+
+Proje Maven kullanır. Java 21 JDK ve Maven kuruluysa proje klasöründe:
+
+mvn clean package
+
+Komutu çalıştır. Oluşan JAR, pom.xml içindeki sürüme bağlı olarak
+target/ klasöründe bulunur.
+
+12. Hybrid Core
+
+Main Proxy bağımsız çalışacak şekilde tasarlanmıştır. İleride Hybrid
+Core kurulum ve yapılandırmayı otomatikleştirebilir; ancak bu prototipi
+çalıştırmak için Hybrid Core gerekmez. Bu kılavuz Hybrid Core veya mobil
+uygulamada değişiklik yapıldığını varsaymaz.

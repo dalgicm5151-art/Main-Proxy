@@ -1,0 +1,139 @@
+MAIN PROXY — USER GUIDE (ENGLISH)
+
+1. What is Main Proxy?
+
+Main Proxy is an early lightweight TCP relay / Layer 4 load-balancer
+prototype. It provides one TCP entry point and forwards each incoming
+connection to one configured downstream proxy.
+
+It relays bytes in both directions. It does not parse Minecraft packets,
+UUIDs, player profiles, login data, or game state.
+
+2. Requirements
+
+-   Java 21 or newer.
+-   Reachable downstream proxy endpoints.
+-   Network/firewall access from Main Proxy to each backend port.
+
+3. Create the configuration
+
+Create a file named proxy.properties in the directory from which the JAR
+will be launched:
+
+main.host=0.0.0.0 main.port=25565
+
+proxy-count=3 balancing=least-connections
+
+connect-timeout-ms=1500 health-check-interval-ms=3000
+
+proxy.1.name=Velocity-A proxy.1.host=127.0.0.1 proxy.1.port=25566
+
+proxy.2.name=Velocity-B proxy.2.host=127.0.0.1 proxy.2.port=25567
+
+proxy.3.name=Velocity-C proxy.3.host=127.0.0.1 proxy.3.port=25568
+
+4. Configuration reference
+
+main.host: Network interface/address on which Main Proxy listens.
+0.0.0.0 binds to all available interfaces.
+
+main.port: TCP port that clients connect to.
+
+proxy-count: Number of configured backend entries.
+
+balancing: Backend selection strategy. The current prototype uses
+least-connections.
+
+connect-timeout-ms: Timeout for attempts to connect to a backend, in
+milliseconds.
+
+health-check-interval-ms: Interval between backend TCP reachability
+checks, in milliseconds.
+
+proxy.N.name: Display name for a backend.
+
+proxy.N.host and proxy.N.port: Backend address and TCP port. N starts at
+1 and continues through proxy-count.
+
+5. Start Main Proxy
+
+Place proxy.properties beside the JAR and run:
+
+java -jar main-proxy.jar
+
+Replace the filename if your JAR has a different name. Clients connect
+to the address and port specified by main.host and main.port.
+
+6. Load-balancing behavior
+
+With least-connections, Main Proxy selects a healthy backend with the
+fewest active TCP connections currently relayed through Main Proxy. Ties
+rotate between eligible backends.
+
+Important: this is not an authoritative player count queried from
+Velocity/BungeeCord/Waterfall. It is the number of active TCP relay
+connections tracked by Main Proxy. A TCP connection is not guaranteed to
+represent one fully logged-in player in every situation.
+
+7. Health checks
+
+Main Proxy periodically attempts a TCP connection to each backend
+endpoint. A backend that cannot be reached is excluded from selection
+until a later check reports it reachable again.
+
+A successful TCP check only confirms that the port accepts TCP
+connections. It does not confirm a successful Minecraft login,
+forwarding configuration, or plugin/server health.
+
+8. Velocity, BungeeCord, and Waterfall
+
+Because Main Proxy is a generic TCP relay, a listening port from
+Velocity, BungeeCord, or Waterfall can be configured as a backend
+endpoint. This does not mean Main Proxy automatically edits those
+products’ configuration files or that every forwarding/authentication
+mode has been validated.
+
+Configure forwarding and authentication on each downstream proxy
+according to that software’s own documentation, then test the complete
+client login path.
+
+9. Security recommendations
+
+-   When all processes run on one machine, bind downstream proxy
+    listeners to 127.0.0.1 where practical.
+-   For separate machines, firewall backend ports so only the Main Proxy
+    host can access them.
+-   Do not leave backend proxy ports publicly accessible.
+-   Configure forwarding mode and any required secret using the
+    downstream proxy’s documentation.
+-   Test end-to-end player login before production use.
+
+10. Known limitations
+
+-   This is an early prototype, not a production-certified load
+    balancer.
+-   It does not parse Minecraft packets.
+-   It does not query authoritative player counts from downstream
+    proxies.
+-   It does not automatically modify Velocity, BungeeCord, or Waterfall
+    configuration files.
+-   TCP reachability does not guarantee a successful Minecraft login.
+-   Load, long-duration stability, and security testing are still
+    needed.
+
+11. Build from source
+
+The project uses Maven. With Java 21 JDK and Maven installed, run this
+from the project directory:
+
+mvn clean package
+
+The resulting JAR is placed in target/; its exact filename follows the
+version configured in pom.xml.
+
+12. Hybrid Core
+
+Main Proxy is intended to run independently. A future Hybrid Core
+integration may automate setup and configuration, but Hybrid Core is not
+required to run this prototype. This guide does not assume any changes
+to Hybrid Core or its mobile application.
